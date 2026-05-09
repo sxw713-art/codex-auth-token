@@ -1,0 +1,24 @@
+services:
+  codex-auth-token:
+    build: .
+    image: codex-auth-token:latest
+    container_name: codex-auth-token
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+    volumes:
+      - /home/ec2-user/openai-cpa-latest/data:/data
+      - ./config.prod.yaml:/app/config.yaml
+      - codex-auth-data:/app/data    # 持久化推送记录 pushed.db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - http_proxy=http://host.docker.internal:7890
+      - https_proxy=http://host.docker.internal:7890
+      - HTTP_PROXY=http://host.docker.internal:7890
+      - HTTPS_PROXY=http://host.docker.internal:7890
+      - NO_PROXY=localhost,127.0.0.1,host.docker.internal,hubeixiang4674.dpdns.org
+      - no_proxy=localhost,127.0.0.1,host.docker.internal,hubeixiang4674.dpdns.org
+
+volumes:
+  codex-auth-data:

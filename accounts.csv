@@ -1,0 +1,7 @@
+email,password,refresh_token
+# refresh 模式示例（有 refresh_token，password 可留空）
+user1@example.com,,eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
+# login 模式示例（无 refresh_token，走密码登录）
+user2@example.com,YourP@ssw0rd123,
+# 两者都填时优先用 refresh_token
+user3@example.com,YourP@ssw0rd123,eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...

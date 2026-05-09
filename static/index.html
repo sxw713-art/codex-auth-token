@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Codex Token 获取工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .header { background: #1a1d2e; border-bottom: 1px solid #2d3748; padding: 16px 24px;
+             display: flex; align-items: center; gap: 12px; }
+  .header h1 { font-size: 18px; font-weight: 600; color: #a78bfa; }
+  .badge { background: #2d3748; border-radius: 6px; padding: 2px 8px;
+           font-size: 12px; color: #94a3b8; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 12px; padding: 20px; }
+  .stat-card .label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
+  .stat-card .value { font-size: 32px; font-weight: 700; margin-top: 6px; }
+  .stat-card.total    .value { color: #60a5fa; }
+  .stat-card.notok    .value { color: #f97316; }
+  .stat-card.ok       .value { color: #34d399; }
+  .stat-card.pushed   .value { color: #a78bfa; }
+  .stat-card.notpush  .value { color: #fbbf24; }
+
+  /* Controls */
+  .controls { display: flex; gap: 12px; margin-bottom: 24px; align-items: center; flex-wrap: wrap; }
+  .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer;
+         font-size: 14px; font-weight: 500; transition: opacity .15s; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn:not(:disabled):hover { opacity: .85; }
+  .btn-primary  { background: #7c3aed; color: #fff; }
+  .btn-success  { background: #059669; color: #fff; }
+  .btn-danger   { background: #dc2626; color: #fff; }
+  .btn-ghost    { background: #2d3748; color: #cbd5e1; }
+
+  .scheduler-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #94a3b8; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
+  .dot.on { background: #34d399; box-shadow: 0 0 6px #34d399; }
+
+  /* Split layout */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* Table */
+  .panel { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 12px; overflow: hidden; }
+  .panel-header { padding: 14px 18px; border-bottom: 1px solid #2d3748;
+                  display: flex; align-items: center; justify-content: space-between; }
+  .panel-header h2 { font-size: 14px; font-weight: 600; color: #e2e8f0; }
+  .panel-header .count { font-size: 12px; color: #64748b; }
+  .table-wrap { overflow-y: auto; max-height: 380px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { position: sticky; top: 0; background: #141622; padding: 10px 14px;
+       text-align: left; font-weight: 500; color: #64748b; font-size: 12px; }
+  td { padding: 9px 14px; border-bottom: 1px solid #1e2330; color: #cbd5e1; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1e2330; }
+  .email-cell { font-family: monospace; font-size: 12px; }
+  .time-cell  { font-size: 11px; color: #64748b; white-space: nowrap; }
+
+  /* Log */
+  .log-wrap { padding: 12px; font-family: monospace; font-size: 12px; line-height: 1.6;
+              overflow-y: auto; max-height: 380px; background: #0d0f1a; }
+  .log-line { color: #94a3b8; white-space: pre-wrap; word-break: break-all; }
+  .log-line.ok   { color: #34d399; }
+  .log-line.fail { color: #f87171; }
+  .log-line.info { color: #60a5fa; }
+  .log-line.warn { color: #fbbf24; }
+  .log-line.push { color: #a78bfa; }
+
+  /* Last run */
+  .last-run { margin-top: 16px; background: #1a1d2e; border: 1px solid #2d3748;
+              border-radius: 12px; padding: 16px 18px; font-size: 13px; color: #94a3b8; }
+  .last-run span { color: #e2e8f0; margin-left: 6px; }
+
+  .empty { padding: 40px; text-align: center; color: #4b5563; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🔑 Codex Token 获取工具</h1>
+  <span class="badge" id="jobBadge">空闲</span>
+</div>
+
+<div class="container">
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card total">
+      <div class="label">注册账号总数</div>
+      <div class="value" id="statTotal">—</div>
+    </div>
+    <div class="stat-card ok">
+      <div class="label">有 Token</div>
+      <div class="value" id="statHasToken">—</div>
+    </div>
+    <div class="stat-card notok">
+      <div class="label">无 Token（待登录）</div>
+      <div class="value" id="statNoToken">—</div>
+    </div>
+    <div class="stat-card pushed">
+      <div class="label">已推送 Sub2API</div>
+      <div class="value" id="statPushed">—</div>
+    </div>
+    <div class="stat-card notpush">
+      <div class="label">待推送 Sub2API</div>
+      <div class="value" id="statNotPush">—</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" id="btnRun"  onclick="runNow()">▶ 立即执行</button>
+    <button class="btn btn-danger"  id="btnStop" onclick="stopJob()" disabled>⏹ 停止任务</button>
+    <button class="btn btn-success" id="btnStartSched" onclick="startScheduler()">⏱ 启动定时</button>
+    <button class="btn btn-danger"  id="btnStopSched"  onclick="stopScheduler()" disabled>⏹ 停止定时</button>
+    <button class="btn btn-ghost"   onclick="loadStats()">↻ 刷新</button>
+    <div class="scheduler-status">
+      <div class="dot" id="schedDot"></div>
+      <span id="schedLabel">定时任务未运行</span>
+    </div>
+  </div>
+
+  <!-- Split: accounts + logs -->
+  <div class="split">
+    <!-- Accounts table -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>待处理账号</h2>
+        <span class="count" id="accountCount">—</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>邮箱</th><th>类型</th><th>注册时间</th></tr>
+          </thead>
+          <tbody id="accountTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Log panel -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>实时日志</h2>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="clearLog()">清空</button>
+      </div>
+      <div class="log-wrap" id="logBox"></div>
+    </div>
+  </div>
+
+  <!-- Last run -->
+  <div class="last-run" id="lastRun" style="display:none">
+    上次执行：<span id="lastRunTime">—</span> &nbsp;|&nbsp;
+    成功 <span id="lastRunOk" style="color:#34d399">—</span> &nbsp;
+    失败 <span id="lastRunFail" style="color:#f87171">—</span> &nbsp;
+    共 <span id="lastRunTotal">—</span>
+  </div>
+</div>
+
+<script>
+let schedRunning = false;
+let jobRunning   = false;
+
+// ── Stats ────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  const r = await fetch('/api/stats').then(r => r.json());
+  document.getElementById('statTotal').textContent    = r.total;
+  document.getElementById('statHasToken').textContent = r.has_token;
+  document.getElementById('statNoToken').textContent  = r.no_token;
+  document.getElementById('statPushed').textContent   = r.pushed;
+  document.getElementById('statNotPush').textContent  = r.not_pushed;
+  document.getElementById('accountCount').textContent = `${r.accounts.length} 条`;
+
+  const tbody = document.getElementById('accountTable');
+  if (r.accounts.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" class="empty">暂无待处理账号 🎉</td></tr>';
+  } else {
+    tbody.innerHTML = r.accounts.map((a, i) => `
+      <tr>
+        <td style="color:#64748b">${i+1}</td>
+        <td class="email-cell">${maskEmail(a.email)}</td>
+        <td><span style="font-size:11px;padding:2px 6px;border-radius:4px;background:${a.mode==='push'?'#1e3a5f':'#3b1f1f'};color:${a.mode==='push'?'#60a5fa':'#f87171'}">${a.mode==='push'?'待推送':'待登录'}</span></td>
+        <td class="time-cell">${a.created_at ? a.created_at.slice(0,16) : '—'}</td>
+      </tr>
+    `).join('');
+  }
+
+  // Job state
+  jobRunning = r.job_running;
+  document.getElementById('btnRun').disabled  = jobRunning;
+  document.getElementById('btnStop').disabled = !jobRunning;
+  document.getElementById('jobBadge').textContent = jobRunning ? '运行中' : '空闲';
+  document.getElementById('jobBadge').style.background = jobRunning ? '#7c3aed' : '#2d3748';
+
+  // Last run
+  if (r.last_run && r.last_run.time) {
+    document.getElementById('lastRun').style.display = 'block';
+    document.getElementById('lastRunTime').textContent  = r.last_run.time.slice(0,19).replace('T',' ');
+    document.getElementById('lastRunOk').textContent    = r.last_run.success ?? '—';
+    document.getElementById('lastRunFail').textContent  = r.last_run.fail    ?? '—';
+    document.getElementById('lastRunTotal').textContent = r.last_run.total   ?? '—';
+  }
+}
+
+function maskEmail(e) {
+  if (!e.includes('@')) return e.slice(0,8) + '***';
+  const [n, d] = e.split('@');
+  return n.slice(0,4) + '***@' + d;
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+async function runNow() {
+  document.getElementById('btnRun').disabled  = true;
+  document.getElementById('btnStop').disabled = false;
+  const r = await fetch('/api/run', {method:'POST'}).then(r => r.json());
+  if (!r.ok) { alert(r.msg); document.getElementById('btnRun').disabled = false; document.getElementById('btnStop').disabled = true; }
+  setTimeout(loadStats, 1000);
+}
+
+async function stopJob() {
+  const r = await fetch('/api/stop', {method:'POST'}).then(r => r.json());
+  alert(r.msg);
+  setTimeout(loadStats, 1000);
+}
+
+async function startScheduler() {
+  const r = await fetch('/api/scheduler/start', {method:'POST'}).then(r => r.json());
+  if (r.ok) {
+    schedRunning = true;
+    document.getElementById('schedDot').className   = 'dot on';
+    document.getElementById('schedLabel').textContent = `定时运行中`;
+    document.getElementById('btnStartSched').disabled = true;
+    document.getElementById('btnStopSched').disabled  = false;
+  } else { alert(r.msg); }
+}
+
+async function stopScheduler() {
+  const r = await fetch('/api/scheduler/stop', {method:'POST'}).then(r => r.json());
+  schedRunning = false;
+  document.getElementById('schedDot').className    = 'dot';
+  document.getElementById('schedLabel').textContent = '定时任务未运行';
+  document.getElementById('btnStartSched').disabled = false;
+  document.getElementById('btnStopSched').disabled  = true;
+}
+
+// ── Log SSE ──────────────────────────────────────────────────────────────────
+const logBox = document.getElementById('logBox');
+let autoScroll = true;
+logBox.addEventListener('scroll', () => {
+  autoScroll = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 40;
+});
+
+function appendLog(line) {
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  if (/\[OK\]|\[SUCCESS\]|\[PUSH\]/.test(line)) div.classList.add('ok');
+  else if (/\[FAIL\]|\[ERROR\]/.test(line))      div.classList.add('fail');
+  else if (/\[INFO\]|\[START\]|\[RUN\]/.test(line)) div.classList.add('info');
+  else if (/\[WARN\]|\[SKIP\]/.test(line))       div.classList.add('warn');
+  else if (/\[PUSH\]/.test(line))                div.classList.add('push');
+  div.textContent = line;
+  logBox.appendChild(div);
+  if (autoScroll) logBox.scrollTop = logBox.scrollHeight;
+  // Keep max 300 lines
+  while (logBox.children.length > 300) logBox.removeChild(logBox.firstChild);
+}
+
+function clearLog() { logBox.innerHTML = ''; }
+
+function connectSSE() {
+  const es = new EventSource('/api/logs/stream');
+  es.onmessage = e => {
+    try { appendLog(JSON.parse(e.data)); } catch {}
+  };
+  es.onerror = () => {
+    setTimeout(connectSSE, 3000);
+  };
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+loadStats();
+setInterval(loadStats, 10000);
+connectSSE();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# 生产/本地配置（含密钥和本机路径，不提交）
+config.prod.yaml
+config.local.yaml
+docker-compose.local.yml
+
+# 数据库和运行时数据
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 环境
+.env
+.venv/
+venv/
+
+# Docker
+.dockerignore
